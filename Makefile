@@ -45,7 +45,7 @@ $(PLATFORMS): deps
 		-skipPackagePluginValidation \
 		CODE_SIGNING_ALLOWED=NO \
 		ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES=NO \
-		$(if $(SWIFT_CONDITIONS),SWIFT_ACTIVE_COMPILATION_CONDITIONS="$(SWIFT_CONDITIONS)")
+		$(if $(SWIFT_CONDITIONS),FEATHER_SWIFT_CONDITIONS="$(SWIFT_CONDITIONS)")
 
 	mkdir -p _build/Payload
 	cp -R _build/Applications/*.app _build/Payload/Feather.app
