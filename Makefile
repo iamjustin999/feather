@@ -5,6 +5,10 @@ PLATFORMS := iphoneos maccatalyst
 TMP := $(TMPDIR)/$(NAME)
 CERT_JSON_URL := https://backloop.dev/pack.json
 
+# Extra Swift compilation conditions, e.g. `make SWIFT_CONDITIONS=NIGHTLY`
+# for a nightly/beta build. Empty by default.
+SWIFT_CONDITIONS ?=
+
 .PHONY: all clean deps $(PLATFORMS)
 
 all: $(PLATFORMS)
@@ -40,7 +44,8 @@ $(PLATFORMS): deps
 		-derivedDataPath $(TMP)/$@ \
 		-skipPackagePluginValidation \
 		CODE_SIGNING_ALLOWED=NO \
-		ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES=NO
+		ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES=NO \
+		$(if $(SWIFT_CONDITIONS),SWIFT_ACTIVE_COMPILATION_CONDITIONS="$(SWIFT_CONDITIONS)")
 
 	mkdir -p _build/Payload
 	cp -R _build/Applications/*.app _build/Payload/Feather.app
