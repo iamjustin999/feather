@@ -143,8 +143,8 @@
 		<dict>
 			<key>UTTypeConformsTo</key>
 			<array>
-				<string>public.zip-archive</string>
 				<string>public.data</string>
+				<string>public.content</string>
 			</array>
 			<key>UTTypeDescription</key>
 			<string>iOS Package Archive</string>
@@ -168,7 +168,6 @@
 		<dict>
 			<key>UTTypeConformsTo</key>
 			<array>
-				<string>com.apple.itunes.ipa</string>
 				<string>public.data</string>
 				<string>public.content</string>
 			</array>
@@ -198,7 +197,6 @@
 		<dict>
 			<key>UTTypeConformsTo</key>
 			<array>
-				<string>com.apple.itunes.ipa</string>
 				<string>public.data</string>
 				<string>public.content</string>
 			</array>
