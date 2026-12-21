@@ -6,7 +6,7 @@ on:
 
 jobs:
   build:
-    runs-on: macos-latest
+    runs-on: ${{ vars.FEATHER_MACOS_RUNNER || 'macos-latest' }}
     strategy:
       fail-fast: false
       matrix:
