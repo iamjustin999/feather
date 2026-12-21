@@ -5,6 +5,10 @@ PLATFORMS := iphoneos maccatalyst
 TMP := $(TMPDIR)/$(NAME)
 CERT_JSON_URL := https://backloop.dev/pack.json
 
+# Extra Swift compilation conditions, e.g. `make SWIFT_CONDITIONS=NIGHTLY`
+# for a nightly/beta build. Empty by default.
+SWIFT_CONDITIONS ?=
+
 .PHONY: all clean deps $(PLATFORMS)
 
 all: $(PLATFORMS)
@@ -40,12 +44,21 @@ $(PLATFORMS): deps
 		-derivedDataPath $(TMP)/$@ \
 		-skipPackagePluginValidation \
 		CODE_SIGNING_ALLOWED=NO \
-		ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES=NO
+		ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES=NO \
+		$(if $(SWIFT_CONDITIONS),FEATHER_SWIFT_CONDITIONS="$(SWIFT_CONDITIONS)")
 
 	mkdir -p _build/Payload
 	cp -R _build/Applications/*.app _build/Payload/Feather.app
 	chmod -R 0755 _build/Payload/Feather.app
-	codesign --force --sign - --timestamp=none _build/Payload/Feather.app
+	@if [ "$@" = "iphoneos" ]; then \
+		for appex in _build/Payload/Feather.app/PlugIns/*.appex; do \
+			[ -d "$$appex" ] || continue; \
+			codesign --force --sign - --timestamp=none --entitlements FeatherShare/FeatherShare.entitlements "$$appex"; \
+		done; \
+		codesign --force --sign - --timestamp=none --entitlements "Feather/Supporting Files/Feather.entitlements" _build/Payload/Feather.app; \
+	else \
+		codesign --force --sign - --timestamp=none _build/Payload/Feather.app; \
+	fi
 	cp deps/* _build/Payload/Feather.app/ || true
 
 	mkdir -p packages
