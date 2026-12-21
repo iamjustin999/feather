@@ -18,6 +18,9 @@ on:
           - warp-macos-26-arm64-6x
           - warp-macos-26-arm64-12x
           - macos-latest
+          - macos-26
+          - macos-15
+          - macos-15-intel
       xcode:
         description: 'Xcode version prefix to use, e.g. 26.3 (empty = automatic)'
         type: string
