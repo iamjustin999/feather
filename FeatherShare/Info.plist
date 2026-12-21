@@ -19,6 +19,7 @@
 					|| ANY $attachment.registeredTypeIdentifiers UTI-CONFORMS-TO "thewonderofyou.Feather.ipa"
 					|| ANY $attachment.registeredTypeIdentifiers UTI-CONFORMS-TO "thewonderofyou.Feather.tipa"
 					|| ANY $attachment.registeredTypeIdentifiers UTI-CONFORMS-TO "public.zip-archive"
+					|| ANY $attachment.registeredTypeIdentifiers UTI-CONFORMS-TO "public.url"
 				).@count >= 1
 			).@count >= 1</string>
 		</dict>

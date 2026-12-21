@@ -19,6 +19,15 @@ final class ShareViewController: UIViewController {
 		UTType.data.identifier,
 	]
 
+	/// Attachments with one of these types are files to import (never treated as links).
+	private static let _fileTypeIdentifiers = [
+		"thewonderofyou.Feather.ipa",
+		"thewonderofyou.Feather.tipa",
+		"com.apple.itunes.ipa",
+		"public.zip-archive",
+		UTType.fileURL.identifier,
+	]
+	
 	private let _label = UILabel()
 	private let _spinner = UIActivityIndicatorView(style: .medium)
 	private var _didStart = false
@@ -54,6 +63,18 @@ final class ShareViewController: UIViewController {
 	}
 
 	private func _handleShare() {
+		let allProviders = (extensionContext?.inputItems as? [NSExtensionItem] ?? [])
+			.flatMap { $0.attachments ?? [] }
+		
+		// A shared link (e.g. a GitHub release asset from the GitHub app or Safari's Share
+		// button on a link) isn't a file: hand it to Feather's existing
+		// feather://install/<url> flow, which asks, downloads and imports it.
+		let linkProviders = allProviders.filter(Self._isLinkOnly)
+		if !linkProviders.isEmpty && linkProviders.count == allProviders.count {
+			_handleLink(linkProviders)
+			return
+		}
+		
 		guard let inbox = SharedInbox.directory() else {
 			_fail(
 				"Feather's share extension can't reach Feather's shared storage (App Group) in this install. " +
@@ -63,8 +84,7 @@ final class ShareViewController: UIViewController {
 			return
 		}
 
-		let providers = (extensionContext?.inputItems as? [NSExtensionItem] ?? [])
-			.flatMap { $0.attachments ?? [] }
+		let providers = allProviders.filter { !Self._isLinkOnly($0) }
 
 		let group = DispatchGroup()
 		let lock = NSLock()
@@ -109,9 +129,75 @@ final class ShareViewController: UIViewController {
 			}
 
 			self._label.text = "Opening Feather…"
-			self._openFeather()
+			self._openFeather(URL(string: "feather://import-shared"))
 			self.extensionContext?.completeRequest(returningItems: nil)
 		}
+	}
+	
+	private static func _isLinkOnly(_ provider: NSItemProvider) -> Bool {
+		guard !_fileTypeIdentifiers.contains(where: { provider.hasItemConformingToTypeIdentifier($0) }) else {
+			return false
+		}
+		return provider.hasItemConformingToTypeIdentifier(UTType.url.identifier)
+			|| provider.hasItemConformingToTypeIdentifier(UTType.plainText.identifier)
+	}
+	
+	private func _handleLink(_ providers: [NSItemProvider]) {
+		guard let provider = providers.first else { return }
+		
+		let typeIdentifier = provider.hasItemConformingToTypeIdentifier(UTType.url.identifier)
+			? UTType.url.identifier
+			: UTType.plainText.identifier
+		
+		provider.loadItem(forTypeIdentifier: typeIdentifier, options: nil) { item, error in
+			let link = Self._link(from: item)
+			
+			DispatchQueue.main.async {
+				guard let link else {
+					self._fail(error?.localizedDescription ?? "No link was shared.")
+					return
+				}
+				
+				let pathExtension = link.pathExtension.lowercased()
+				guard link.scheme?.lowercased() == "https", pathExtension == "ipa" || pathExtension == "tipa" else {
+					self._fail(
+						"That link isn't a direct .ipa download:\n\(link.absoluteString)\n\n" +
+						"On GitHub, share the .ipa file listed under the release's Assets " +
+						"(long-press it → Share), not the release page."
+					)
+					return
+				}
+				
+				self._label.text = "Opening Feather…"
+				self._openFeather(URL(string: "feather://install/" + link.absoluteString))
+				self.extensionContext?.completeRequest(returningItems: nil)
+			}
+		}
+	}
+	
+	private static func _link(from item: NSSecureCoding?) -> URL? {
+		switch item {
+		case let url as URL:
+			return url
+		case let url as NSURL:
+			return url as URL
+		case let data as Data:
+			return URL(dataRepresentation: data, relativeTo: nil)
+				?? String(data: data, encoding: .utf8).flatMap { _firstLink(in: $0) }
+		case let string as String:
+			return _firstLink(in: string)
+		case let string as NSString:
+			return _firstLink(in: string as String)
+		default:
+			return nil
+		}
+	}
+	
+	private static func _firstLink(in text: String) -> URL? {
+		text.split(whereSeparator: { $0.isWhitespace || $0.isNewline })
+			.lazy
+			.compactMap { URL(string: String($0)) }
+			.first { $0.scheme?.lowercased() == "https" }
 	}
 
 	private static func _copy(_ url: URL, suggestedName: String?, into inbox: URL) throws {
@@ -144,8 +230,8 @@ final class ShareViewController: UIViewController {
 
 	/// App extensions can't call `UIApplication.shared.open`, so walk the responder chain to
 	/// the host's `UIApplication` and send it `openURL:options:completionHandler:` directly.
-	private func _openFeather() {
-		guard let url = URL(string: "feather://import-shared") else { return }
+	private func _openFeather(_ url: URL?) {
+		guard let url else { return }
 
 		let selector = NSSelectorFromString("openURL:options:completionHandler:")
 		var responder: UIResponder? = self
