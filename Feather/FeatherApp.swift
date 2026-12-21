@@ -250,10 +250,16 @@ struct FeatherApp: App {
 		} catch {
 			try? fileManager.removeItem(at: copyDirectory)
 			UINotificationFeedbackGenerator().notificationOccurred(.error)
-			UIAlertController.showAlertWithOk(
-				title: .localized("Error"),
-				message: error.localizedDescription
-			)
+			
+			if isInboxFile {
+				UIAlertController.showAlertWithOk(
+					title: .localized("Error"),
+					message: error.localizedDescription
+				)
+			} else {
+				// Opened in place but unreadable: let the system file picker hand us a copy.
+				PackagePickerFallback.shared.offer(for: url, error: error)
+			}
 		}
 	}
 	
