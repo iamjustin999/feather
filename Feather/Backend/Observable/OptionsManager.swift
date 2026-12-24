@@ -117,6 +117,10 @@ struct Options: Codable, Equatable {
 	var changeLanguageFilesForCustomDisplayName: Bool
 	/// If tweaks should be injected into all app extensions (PlugIns and Extensions)
 	var injectIntoExtensions: Bool
+	/// Where an extension loads injected dylibs from
+	var extensionInjectLocation: ExtensionInjectLocation
+	/// File names of saved tweaks (in `Documents/Tweaks`) to inject
+	var libraryTweaks: [String]
 	/// If app should merge entitlements with the binary.
 	var mergeEntitlements: Bool
 
@@ -165,6 +169,8 @@ struct Options: Codable, Equatable {
 		removeProvisioning: false,
 		changeLanguageFilesForCustomDisplayName: false,
 		injectIntoExtensions: false,
+		extensionInjectLocation: .appFrameworks,
+		libraryTweaks: [],
 		mergeEntitlements: false,
 		
 		// MARK: Experiments
@@ -237,6 +243,13 @@ struct Options: Codable, Equatable {
 	enum InjectFolder: String, Codable, CaseIterable, LocalizedDescribable {
 		case root = "/"
 		case frameworks = "/Frameworks/"
+	}
+	
+	enum ExtensionInjectLocation: String, Codable, CaseIterable, LocalizedDescribable {
+		/// Extensions load the app's copy (`@executable_path/../../…`)
+		case appFrameworks = "App Frameworks"
+		/// Each extension gets its own copy in `X.appex/Frameworks/`
+		case insideExtension = "Inside Extension"
 	}
 	
 	/// Default random value for `ppqString`

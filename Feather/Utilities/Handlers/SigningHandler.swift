@@ -92,11 +92,16 @@ final class SigningHandler: NSObject {
 			try await _locateMachosAndChangeToSDK26(for: movedAppPath)
 		}
 		
-		if _options.experiment_replaceSubstrateWithEllekit {
-			try await _inject(for: movedAppPath, with: _options)
+		// Saved library tweaks switched on for this signing are injected like imported ones.
+		// Copies are used because injection moves the files into the app.
+		var injectionOptions = _options
+		injectionOptions.injectionFiles += try TweakLibrary.shared.stagedCopies(of: _options.libraryTweaks)
+		
+		if injectionOptions.experiment_replaceSubstrateWithEllekit {
+			try await _inject(for: movedAppPath, with: injectionOptions)
 		} else {
-			if !_options.injectionFiles.isEmpty {
-				try await _inject(for: movedAppPath, with: _options)
+			if !injectionOptions.injectionFiles.isEmpty {
+				try await _inject(for: movedAppPath, with: injectionOptions)
 			}
 		}
 		

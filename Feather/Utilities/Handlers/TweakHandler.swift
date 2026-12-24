@@ -14,7 +14,7 @@ class TweakHandler {
 	private let _fileManager = FileManager.default
 	private var _urlsToInject: [URL] = []
 	private var _directoriesToCheck: [URL] = []
-	private var _injectedDylibNames: [String] = []
+	private var _injectedDylibs: [URL] = []
 
 	private let _app: URL
 	private var _options: Options
@@ -97,8 +97,8 @@ class TweakHandler {
 		}
 
 		// inject into all extensions if enabled
-		if _options.injectIntoExtensions && !_injectedDylibNames.isEmpty {
-			_injectIntoAllExtensions(dylibNames: _injectedDylibNames)
+		if _options.injectIntoExtensions && !_injectedDylibs.isEmpty {
+			_injectIntoAllExtensions(dylibs: _injectedDylibs)
 		}
 	}
 	
@@ -164,7 +164,7 @@ class TweakHandler {
 			with: "\(_options.injectPath.rawValue)\(injectFolder.rawValue)\(destinationURL.lastPathComponent)"
 		)
 
-		_injectedDylibNames.append(destinationURL.lastPathComponent)
+		_injectedDylibs.append(destinationURL)
 	}
 	
 	// Inject imported framework dir
@@ -289,12 +289,42 @@ class TweakHandler {
 	}
 
 	// Injects a dylib into an extension's executable
-	private func _injectIntoExtension(extensionURL: URL, dylibName: String) {
+	private func _injectIntoExtension(extensionURL: URL, dylib: URL) {
+		let dylibName = dylib.lastPathComponent
+		
 		guard 
 			let extensionBundle = Bundle(url: extensionURL),
 			let extensionExecutable = extensionBundle.executableURL 
 		else {
 			Logger.misc.warning("Skipping \(extensionURL.lastPathComponent): couldn't read bundle")
+			return
+		}
+		
+		// Give the extension its own copy in X.appex/Frameworks/ and load it from there.
+		if _options.extensionInjectLocation == .insideExtension {
+			let frameworks = extensionURL.appendingPathComponent("Frameworks")
+			let copy = frameworks.appendingPathComponent(dylibName)
+			
+			do {
+				try _fileManager.createDirectoryIfNeeded(at: frameworks)
+				if !_fileManager.fileExists(atPath: copy.path) {
+					try _fileManager.copyItem(at: dylib, to: copy)
+				}
+			} catch {
+				Logger.misc.warning("Couldn't copy \(dylibName) into \(extensionURL.lastPathComponent): \(error.localizedDescription)")
+				return
+			}
+			
+			let success = Zsign.injectDyLib(
+				appExecutable: extensionExecutable.path,
+				with: "@executable_path/Frameworks/\(dylibName)"
+			)
+			
+			if success {
+				Logger.misc.info("Injected \(dylibName) into extension (own copy): \(extensionURL.lastPathComponent)")
+			} else {
+				Logger.misc.warning("Failed to inject into extension: \(extensionURL.lastPathComponent)")
+			}
 			return
 		}
 		
@@ -327,7 +357,7 @@ class TweakHandler {
 	}
 
 	// Injects all dylibs into all discovered extensions
-	private func _injectIntoAllExtensions(dylibNames: [String]) {
+	private func _injectIntoAllExtensions(dylibs: [URL]) {
 		let extensions = _discoverAppExtensions()
 
 		guard !extensions.isEmpty else {
@@ -338,8 +368,8 @@ class TweakHandler {
 		Logger.misc.info("Found \(extensions.count) app extension(s) for injection")
 
 		for extensionURL in extensions {
-			for dylibName in dylibNames {
-				_injectIntoExtension(extensionURL: extensionURL, dylibName: dylibName)
+			for dylib in dylibs {
+				_injectIntoExtension(extensionURL: extensionURL, dylib: dylib)
 			}
 		}
 	}
