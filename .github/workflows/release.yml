@@ -10,6 +10,10 @@ on:
         description: 'Build with the NIGHTLY compilation condition'
         type: boolean
         default: false
+      filepickerfix:
+        description: 'Bundle FilePickerFix.dylib into Feather (fixes the document picker on re-signed installs)'
+        type: boolean
+        default: false
       runner:
         description: 'macOS runner (WarpBuild labels need the WarpBuild GitHub App on this account)'
         type: choice
@@ -63,10 +67,20 @@ jobs:
           sudo xcode-select -s "$XCODE"
           xcodebuild -version
 
+      - name: Fetch bundled dylibs
+        if: ${{ inputs.filepickerfix }}
+        run: |
+          # Pinned to an exact commit and checksum so the bundled binary can't change underneath us.
+          mkdir -p extra-dylibs
+          curl -fsSL -o extra-dylibs/FilePickerFix.dylib \
+            https://raw.githubusercontent.com/rifty600/dylibs/1bf9026a86b47d306ea79bd0060c5131e418fd19/FilePickerFix.dylib
+          echo "be11843653b9649098b1c6b9f08b4ea995c539d9a832c523915762a0a9236588  extra-dylibs/FilePickerFix.dylib" | shasum -a 256 -c -
+
       - name: Build
         run: | 
           agvtool new-version -all $(git rev-parse HEAD)
-          make SWIFT_CONDITIONS="${{ inputs.nightly && 'NIGHTLY' || '' }}"
+          make SWIFT_CONDITIONS="${{ inputs.nightly && 'NIGHTLY' || '' }}" \
+            EXTRA_DYLIBS="${{ inputs.filepickerfix && 'extra-dylibs/FilePickerFix.dylib' || '' }}"
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4

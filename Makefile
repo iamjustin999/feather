@@ -9,6 +9,11 @@ CERT_JSON_URL := https://backloop.dev/pack.json
 # for a nightly/beta build. Empty by default.
 SWIFT_CONDITIONS ?=
 
+# Extra dylibs to bundle into Feather's own iOS app (space-separated paths),
+# e.g. `make EXTRA_DYLIBS=deps/dylibs/FilePickerFix.dylib`. Each is copied to
+# Feather.app/Frameworks and weakly linked from the app's main executable.
+EXTRA_DYLIBS ?=
+
 .PHONY: all clean deps $(PLATFORMS)
 
 all: $(PLATFORMS)
@@ -50,6 +55,15 @@ $(PLATFORMS): deps
 	mkdir -p _build/Payload
 	cp -R _build/Applications/*.app _build/Payload/Feather.app
 	chmod -R 0755 _build/Payload/Feather.app
+	@if [ "$@" = "iphoneos" ] && [ -n "$(strip $(EXTRA_DYLIBS))" ]; then \
+		mkdir -p _build/Payload/Feather.app/Frameworks; \
+		for dylib in $(EXTRA_DYLIBS); do \
+			name=$$(basename "$$dylib"); \
+			cp "$$dylib" "_build/Payload/Feather.app/Frameworks/$$name"; \
+			codesign --force --sign - --timestamp=none "_build/Payload/Feather.app/Frameworks/$$name"; \
+			python3 scripts/inject_dylib.py _build/Payload/Feather.app/Feather "@executable_path/Frameworks/$$name"; \
+		done; \
+	fi
 	@if [ "$@" = "iphoneos" ]; then \
 		for appex in _build/Payload/Feather.app/PlugIns/*.appex; do \
 			[ -d "$$appex" ] || continue; \

@@ -33,6 +33,11 @@ extension FileManager {
 		unsigned.appendingPathComponent(uuid)
 	}
 	
+	/// Saved tweaks (`.dylib`, `.deb`) that can be switched on when signing
+	var tweaks: URL {
+		URL.documentsDirectory.appendingPathComponent("Tweaks")
+	}
+	
 	/// Gives apps Certificates directory
 	var certificates: URL {
 		URL.documentsDirectory.appendingPathComponent("Certificates")
